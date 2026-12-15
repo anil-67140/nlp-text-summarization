@@ -1,0 +1,38 @@
+name: CI
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: {python: ["3.11", "3.12", "3.13"]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python }}", cache: pip}
+      - run: pip install -r requirements-dev.txt -e .
+      - name: Lint
+        run: ruff check src api app tests scripts
+      - name: Tests (offline; no model downloads)
+        run: pytest -o addopts="" --cov=src/textSummarizer --cov=api --cov=app --cov-report=term-missing --cov-fail-under=75
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pip-audit && pip-audit -r requirements.txt
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t text-summarizer:ci .
+      - name: Container starts and is healthy
+        run: |
+          docker run -d --name ts -p 8000:8000 text-summarizer:ci
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health && exit 0; sleep 2; done
+          docker logs ts; exit 1

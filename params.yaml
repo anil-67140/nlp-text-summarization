@@ -1,0 +1,34 @@
+# ============================================================
+# params.yaml — Text Summarization Training Hyperparameters
+# ============================================================
+
+TrainingArguments:
+  # --- Model ---
+  model_name: "sshleifer/distilbart-cnn-12-6"
+  output_dir: artifacts/model_trainer/summarizer-model
+
+  # --- Training schedule ---
+  num_train_epochs: 1
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  warmup_steps: 200
+  weight_decay: 0.01
+
+  # --- Speed (GPU only) ---
+  fp16: true
+  seed: 42
+  gradient_accumulation_steps: 8
+
+  # --- Evaluation & logging ---
+  eval_strategy: "steps"
+  eval_steps: 500
+  logging_steps: 50
+  load_best_model_at_end: true
+
+  # --- Checkpointing ---
+  save_strategy: "steps"
+  save_steps: 500
+  save_total_limit: 2
+
+  # --- Resume after Colab crash (set to "latest" to auto-resume) ---
+  resume_from_checkpoint: null

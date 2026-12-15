@@ -1,0 +1,44 @@
+# Benchmark configuration. IMPORTANT: this file lists what CAN be run. Only methods that were actually run have
+# results; a method that fails (e.g. no GPU/torch, no API key) is recorded as failures, never as a score.
+# All methods get identical items, options and seed. Heavy methods are meant for Google Colab (see notebooks/).
+seed: 42
+workdir: experiments/benchmark
+reports_dir: reports/evaluation
+
+# ~200 test examples per dataset is a SUGGESTION sized for a free Colab T4, not a measured requirement.
+datasets:
+  - {name: cnn_dailymail, split: test, n: 200}   # news (apache-2.0)
+  - {name: samsum,        split: test, n: 200}   # dialogue (non-commercial licence: research use only)
+  - {name: billsum,       split: test, n: 100}   # long legal text (cc0-1.0)
+  - {name: multi_news,    split: test, n: 100}   # multi-document (research-only licence)
+
+options: {length: medium, style: general, temperature: 0.0}
+
+# null = all available metrics. Model-based ones (bertscore, factual_consistency, fluency) need Colab models.
+metrics: null
+
+methods:
+  # ---- extractive (CPU, no downloads) ----
+  - {name: textrank, group: extractive}
+  - {name: lexrank,  group: extractive}
+  - {name: lsa,      group: extractive}
+  - {name: tfidf,    group: extractive}
+  - {name: centroid, group: extractive}
+  # ---- abstractive transformers (need torch + model downloads; GPU recommended) ----
+  - {name: "abstractive:distilbart-cnn-12-6", group: abstractive}
+  - {name: "abstractive:bart-large-cnn",      group: abstractive}
+  - {name: "abstractive:pegasus-cnn_dailymail", group: abstractive}
+  - {name: "abstractive:flan-t5-base",        group: abstractive}
+  - {name: "abstractive:led-base-16384",      group: abstractive,
+     note: "Not summarization-fine-tuned out of the box; expect poor quality unless fine-tuned."}
+  # ---- LLM (OFF by default: sends text to a provider; needs SUMMARIZER_*_API_KEY, consent, and a local/external choice) ----
+  - {name: llm, group: llm, enabled: false,
+     params: {provider: ollama, model: "qwen3:4b", consent: true},
+     note: "Local Ollama needs no external consent; set provider: groq/openai only with explicit consent."}
+  # ---- hybrid ----
+  - {name: "hybrid:extract_then_abstract", group: hybrid, params: {generator: "abstractive:distilbart-cnn-12-6"}}
+  - {name: "hybrid:topic_based",           group: hybrid, params: {generator: "abstractive:distilbart-cnn-12-6"}}
+  # ---- long-document strategies over one fixed generator, so the strategy is the only variable ----
+  - {name: map_reduce,   group: long_document, params: {generator_model: distilbart-cnn-12-6}}
+  - {name: refine,       group: long_document, params: {generator_model: distilbart-cnn-12-6}}
+  - {name: hierarchical, group: long_document, params: {generator_model: distilbart-cnn-12-6}}

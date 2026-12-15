@@ -1,0 +1,16 @@
+# USD per 1,000,000 tokens, per model.
+# Fill from the provider's pricing page; unknown prices are reported as unknown, never as 0.
+# Keys are either "<provider>/<model>" or just "<model>". `null` = price not filled in yet.
+# Every value below is deliberately null: no price in this repository has been verified.
+version: 1
+currency: USD
+unit: per_1m_tokens
+last_verified: null          # date you copied prices from the provider page (YYYY-MM-DD)
+models:
+  "openai/<model-id>":
+    input_per_1m: null
+    output_per_1m: null
+  "groq/<model-id>":
+    input_per_1m: null
+    output_per_1m: null
+  # Local providers (Ollama, vLLM on localhost) have no per-token API charge; they are not priced here.

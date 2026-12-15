@@ -1,0 +1,25 @@
+services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    env_file: [.env]
+    volumes: ["summarizer-data:/data"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+  ui:
+    build: .
+    command: ["python", "-m", "app.main"]
+    environment: {HOST: "0.0.0.0", PORT: "7860"}
+    ports: ["7860:7860"]
+    env_file: [.env]
+    volumes: ["summarizer-data:/data"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+volumes:
+  summarizer-data:
