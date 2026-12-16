@@ -17,7 +17,7 @@ jobs:
         with: { python-version: "${{ matrix.python }}", cache: pip }
       - name: Install CPU torch first (avoids the multi-GB CUDA wheel)
         run: pip install --index-url https://download.pytorch.org/whl/cpu torch
-      - run: pip install -e ".[api,eval,dev]"
+      - run: pip install -e ".[api,eval,demo,dev]"
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy

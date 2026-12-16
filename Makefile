@@ -1,6 +1,6 @@
 .PHONY: install lint format typecheck test check serve docker
 install:
-	pip install -e ".[api,eval,dev]"
+	pip install -e ".[api,eval,demo,dev]"
 lint:
 	ruff check . && ruff format --check .
 format:
@@ -14,3 +14,5 @@ serve:
 	dialogue-summarizer serve
 docker:
 	docker build -t dialogue-summarizer .
+ui:
+	dialogue-summarizer ui

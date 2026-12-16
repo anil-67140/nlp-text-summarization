@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.1.1
+- New Gradio dashboard (`dialogue-summarizer ui`): summarise, batch CSV, measured-results tab. Needs `pip install -e ".[demo]"`.
+- `Summarizer.summarize` accepts per-call `num_beams` / `max_new_tokens`.
 - Results updated to the full training run (ROUGE-L 40.4 vs 37.7 zero-shot).
 - Fixed the pydantic `model_` protected-namespace warning at start-up.
 - Fixed the repeated "tied weights" warning when loading fine-tuned T5 bundles with a separate `lm_head`.

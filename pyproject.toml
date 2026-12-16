@@ -34,7 +34,7 @@ dependencies = [
 
 [project.optional-dependencies]
 api = ["fastapi>=0.115", "uvicorn>=0.30"]
-demo = ["gradio>=5.0"]
+demo = ["gradio>=6.0,<7"]
 eval = ["rouge-score>=0.1.2", "numpy>=1.26", "datasets>=2.19"]
 dev = [
     "pytest>=8.0",
@@ -80,6 +80,8 @@ ignore = ["S101"]  # assert is fine in tests; production code does not rely on i
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S105", "S106", "S311", "PT011"]
+# UI copy is long prose; gr.Progress() as a default argument is the documented Gradio pattern
+"src/dialogue_summarizer/ui.py" = ["E501", "B008"]
 
 # ----------------------------------------------------------------------------- mypy
 [tool.mypy]
@@ -90,7 +92,7 @@ files = ["src/dialogue_summarizer"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["transformers.*", "rouge_score.*", "datasets.*", "gradio.*", "uvicorn.*", "tokenizers.*"]
+module = ["transformers.*", "rouge_score.*", "datasets.*", "gradio.*", "uvicorn.*", "tokenizers.*", "pandas.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
 

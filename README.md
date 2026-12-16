@@ -18,20 +18,20 @@ Ben:  Great, see you then.                         ┘      book a table."   (il
 
 The goal was a model that **a laptop with 8 GB RAM can run**, trained without owning a GPU.
 
-| Stage                 | Where                                                                               | Why                                              |
-| --------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Fine-tune + evaluate  | Free Colab T4 ([notebook](notebooks/01_dialogue_summarization_flan_t5_colab.ipynb)) | No local GPU needed; 20 minutes for the full run |
-| Serve, evaluate, test | Laptop CPU (this package)                                                           | The model is 77M parameters / 310 MB             |
+| Stage | Where | Why |
+|---|---|---|
+| Fine-tune + evaluate | Free Colab T4 ([notebook](notebooks/01_dialogue_summarization_flan_t5_colab.ipynb)) | No local GPU needed; 20 minutes for the full run |
+| Serve, evaluate, test | Laptop CPU (this package) | The model is 77M parameters / 310 MB |
 
 ## Results
 
 Full run: all 14,637 training dialogues, up to 4 epochs, 19.6 min on a free T4. Scored once on the **full SAMSum test set
 (819 dialogues)**; ROUGE F1 x100 with 95% bootstrap confidence intervals. Details: [docs/results.md](docs/results.md).
 
-| System                       | ROUGE-1  | ROUGE-2  | ROUGE-L               |
-| ---------------------------- | -------- | -------- | --------------------- |
-| Lead-3 baseline              | 31.3     | 8.7      | 24.2                  |
-| Zero-shot FLAN-T5-small      | 46.2     | 21.1     | 37.7 [36.5, 38.8]     |
+| System | ROUGE-1 | ROUGE-2 | ROUGE-L |
+|---|---|---|---|
+| Lead-3 baseline | 31.3 | 8.7 | 24.2 |
+| Zero-shot FLAN-T5-small | 46.2 | 21.1 | 37.7 [36.5, 38.8] |
 | **Fine-tuned FLAN-T5-small** | **49.1** | **24.1** | **40.4** [39.2, 41.6] |
 
 - Fine-tuning adds **+2.7 ROUGE-L** over the un-tuned model and the confidence intervals do not overlap.
@@ -45,7 +45,7 @@ Full run: all 14,637 training dialogues, up to 4 epochs, 19.6 min on a free T4. 
 ```bash
 git clone https://github.com/anil-67140/nlp-text-summarization && cd nlp-text-summarization
 python -m venv .venv && source .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install -e ".[api,eval]"                                  # add ,dev for tests and linters
+pip install -e ".[api,eval,demo]"                             # add ,dev for tests and linters
 ```
 
 Put your trained model in `models/flan-t5-small-samsum/` (see [models/README.md](models/README.md)), then:
@@ -54,7 +54,8 @@ Put your trained model in `models/flan-t5-small-samsum/` (see [models/README.md]
 echo "Anna: lunch tomorrow?
 Ben: yes, 12:30" | dialogue-summarizer summarize
 
-dialogue-summarizer serve                                     # http://127.0.0.1:8000/docs
+dialogue-summarizer ui                                        # dashboard: http://127.0.0.1:7860
+dialogue-summarizer serve                                     # REST API: http://127.0.0.1:8000/docs
 curl -s localhost:8000/v1/summarize -H 'content-type: application/json' \
      -d '{"dialogue": "Anna: lunch tomorrow?\nBen: yes, 12:30"}'
 
@@ -70,14 +71,27 @@ s = Summarizer.from_settings(Settings(model_path="models/flan-t5-small-samsum"))
 print(s.summarize_one("Anna: lunch tomorrow?\nBen: yes, 12:30").summary)
 ```
 
+### Dashboard
+
+`dialogue-summarizer ui` opens a Gradio app with three tabs:
+
+| Tab | What it does |
+|---|---|
+| **Summarise** | Paste a chat or pick an example; shows the model summary next to the rule-based Lead-3 baseline, token count, latency, and a warning if the input was truncated. Beam and length settings are adjustable. |
+| **Batch (CSV)** | Upload a CSV with a `dialogue` column, get summaries back in a table and as a downloadable CSV (100 rows per run by default, `--max-rows` to change). |
+| **Results** | The measured evaluation: KPI cards, ROUGE for Lead-3 vs zero-shot vs fine-tuned, quality by dialogue length, latency and known limitations. |
+
+Gradio usage analytics are switched off by default. The Results tab works even if no model is loaded. Options:
+`--host`, `--port`, `--model`, `--max-rows`, `--open`.
+
 ### API
 
-| Endpoint                   | Purpose                                                          |
-| -------------------------- | ---------------------------------------------------------------- |
-| `GET /health`              | Process is alive (reports whether the model is loaded)           |
-| `GET /ready`               | 200 only when the model is loaded, otherwise 503 with the reason |
-| `POST /v1/summarize`       | One dialogue                                                     |
-| `POST /v1/summarize/batch` | Up to `DS_MAX_BATCH_ITEMS` dialogues                             |
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | Process is alive (reports whether the model is loaded) |
+| `GET /ready` | 200 only when the model is loaded, otherwise 503 with the reason |
+| `POST /v1/summarize` | One dialogue |
+| `POST /v1/summarize/batch` | Up to `DS_MAX_BATCH_ITEMS` dialogues |
 
 Errors: `401` bad API key, `413` input too long, `422` invalid body, `503` model not loaded.
 Every response carries an `X-Request-ID`. Set `DS_API_KEY` to require an `X-API-Key` header on `/v1` endpoints.
@@ -112,7 +126,7 @@ Tests use a tiny randomly initialised T5 built on the fly, so they need no downl
 ## Repository layout
 
 ```text
-src/dialogue_summarizer/   config, text, model, evaluation, api, cli
+src/dialogue_summarizer/   config, text, model, evaluation, api, ui (Gradio), cli
 tests/                     unit + API tests (offline)
 notebooks/                 01_dialogue_summarization_flan_t5_colab.ipynb (executed, full run)
 docs/                      architecture, model card, results

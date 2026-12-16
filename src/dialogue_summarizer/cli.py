@@ -44,6 +44,29 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_ui(args: argparse.Namespace) -> int:
+    import logging
+    import os
+
+    os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")  # private by default
+    try:
+        from dialogue_summarizer.ui import build_demo
+    except ImportError:
+        print("The dashboard needs Gradio: pip install -e '.[demo]'", file=sys.stderr)
+        return 1
+    from dialogue_summarizer.model import Summarizer
+
+    settings = Settings(**({"model_path": args.model} if args.model else {}))
+    try:
+        summarizer: Summarizer | None = Summarizer.from_settings(settings)
+    except SummarizerError as exc:  # still show the Results tab
+        logging.getLogger(__name__).warning("starting without a model: %s", exc)
+        summarizer = None
+    demo = build_demo(summarizer, settings=settings, max_batch_rows=args.max_rows)
+    demo.launch(server_name=args.host, server_port=args.port, inbrowser=args.open)
+    return 0
+
+
 def _cmd_evaluate(args: argparse.Namespace) -> int:
     from dialogue_summarizer.evaluation import METRICS, score_system
     from dialogue_summarizer.model import Summarizer
@@ -100,6 +123,14 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--host", default="127.0.0.1")
     v.add_argument("--port", type=int, default=8000)
     v.set_defaults(func=_cmd_serve)
+
+    u = sub.add_parser("ui", help="open the Gradio dashboard")
+    u.add_argument("--host", default="127.0.0.1")
+    u.add_argument("--port", type=int, default=7860)
+    u.add_argument("--model", help="model bundle directory (default: $DS_MODEL_PATH)")
+    u.add_argument("--max-rows", type=int, default=100, help="row limit for CSV batches")
+    u.add_argument("--open", action="store_true", help="open the browser automatically")
+    u.set_defaults(func=_cmd_ui)
 
     e = sub.add_parser("evaluate", help="ROUGE (with 95%% CI) of the model vs Lead-3 on a CSV")
     e.add_argument(

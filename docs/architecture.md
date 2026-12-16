@@ -8,7 +8,8 @@
 │  → fine-tune → evaluate  │                │        ▼                                 │
 │  → save + reload check   │                │ Summarizer (model.py)                    │
 └──────────────────────────┘                │   ├─ CLI    (cli.py)                     │
-                                            │   └─ REST   (api.py, FastAPI)            │
+                                            │   ├─ REST   (api.py, FastAPI)
+                                            │   └─ UI     (ui.py, Gradio dashboard)            │
                                             │ evaluation.py: ROUGE + bootstrap CI      │
                                             └──────────────────────────────────────────┘
 ```

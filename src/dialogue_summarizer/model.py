@@ -101,9 +101,22 @@ class Summarizer:
         return cls(model, tokenizer, settings, device)
 
     # ------------------------------------------------------------------------------------------
-    def summarize(self, dialogues: Sequence[str]) -> list[SummaryResult]:
-        """Summarise many dialogues. Output order matches input order. Empty inputs give ''."""
+    def summarize(
+        self,
+        dialogues: Sequence[str],
+        *,
+        num_beams: int | None = None,
+        max_new_tokens: int | None = None,
+    ) -> list[SummaryResult]:
+        """Summarise many dialogues. Output order matches input order. Empty inputs give ''.
+
+        ``num_beams`` / ``max_new_tokens`` override the settings for this call only.
+        """
         s = self.settings
+        beams = s.num_beams if num_beams is None else num_beams
+        new_tokens = s.max_new_tokens if max_new_tokens is None else max_new_tokens
+        if beams < 1 or new_tokens < 1:
+            raise ValueError("num_beams and max_new_tokens must be >= 1")
         cleaned = [normalize_dialogue(d) for d in dialogues]
         for d in cleaned:
             if len(d) > s.max_input_chars:
@@ -136,10 +149,10 @@ class Summarizer:
                 out = self.model.generate(
                     input_ids=enc["input_ids"],
                     attention_mask=enc["attention_mask"],
-                    num_beams=s.num_beams,
-                    max_new_tokens=s.max_new_tokens,
+                    num_beams=beams,
+                    max_new_tokens=new_tokens,
                     no_repeat_ngram_size=s.no_repeat_ngram_size,
-                    early_stopping=s.num_beams > 1 or None,
+                    early_stopping=beams > 1 or None,
                 )
             per_item_ms = (time.perf_counter() - t0) * 1000 / len(idx)
             for i, text, n in zip(
@@ -151,5 +164,5 @@ class Summarizer:
                 results[i] = SummaryResult(text.strip(), n > s.max_source_len, n, per_item_ms)
         return [r for r in results if r is not None]
 
-    def summarize_one(self, dialogue: str) -> SummaryResult:
-        return self.summarize([dialogue])[0]
+    def summarize_one(self, dialogue: str, **overrides: int | None) -> SummaryResult:
+        return self.summarize([dialogue], **overrides)[0]

@@ -1,0 +1,30 @@
+{
+  "source": "notebooks/01_dialogue_summarization_flan_t5_colab.ipynb",
+  "run_id": "flan-t5-small-full-d0f21db8",
+  "run_mode": "FULL",
+  "test_examples": 819,
+  "model": {"name": "google/flan-t5-small", "params_millions": 77.0, "size_mb": 310},
+  "training": {
+    "device": "Tesla T4", "minutes": 19.6, "train_examples": 14637, "epochs_planned": 4,
+    "best_checkpoint_step": 2745, "best_val_rougeL": 38.8, "precision": "fp32"
+  },
+  "systems": [
+    {"name": "Lead-3 (rule-based)", "rouge1": 31.3, "rouge2": 8.7, "rougeL": 24.2,
+     "rougeL_lo": 23.4, "rougeL_hi": 24.9, "avg_words": 23.6},
+    {"name": "Zero-shot FLAN-T5-small", "rouge1": 46.2, "rouge2": 21.1, "rougeL": 37.7,
+     "rougeL_lo": 36.5, "rougeL_hi": 38.8, "avg_words": 16.7},
+    {"name": "Fine-tuned FLAN-T5-small", "rouge1": 49.1, "rouge2": 24.1, "rougeL": 40.4,
+     "rougeL_lo": 39.2, "rougeL_hi": 41.6, "avg_words": 17.6}
+  ],
+  "rougeL_by_length": [
+    {"bucket": "24-75 tokens", "rougeL": 49.5, "n": 205},
+    {"bucket": "75-127 tokens", "rougeL": 42.7, "n": 206},
+    {"bucket": "127-209 tokens", "rougeL": 37.0, "n": 203},
+    {"bucket": "209-759 tokens", "rougeL": 32.3, "n": 205}
+  ],
+  "efficiency": {
+    "gpu": {"device": "Tesla T4", "latency_p50_ms": 435, "latency_p95_ms": 954, "throughput_per_s_bs16": 10.1},
+    "cpu": {"device": "CPU, 1 thread (Colab)", "latency_p50_ms": 1125, "latency_p95_ms": 3412}
+  },
+  "hallucination_heuristic_pct": {"model": 6.6, "human_references": 9.8}
+}
