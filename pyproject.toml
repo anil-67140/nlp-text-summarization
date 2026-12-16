@@ -1,77 +1,112 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
 
 [project]
-name = "textSummarizer"
-version = "1.0.0"
-description = "AI text summarization and document intelligence platform (extractive, abstractive, LLM, hybrid, long-document)."
+name = "dialogue-summarizer"
+version = "0.1.0"
+description = "Chat/dialogue summarization with a fine-tuned FLAN-T5: CPU-friendly inference, REST API, CLI, reproducible evaluation."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "anil-67140" }]
+keywords = ["nlp", "summarization", "flan-t5", "transformers", "fastapi", "mlops"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Typing :: Typed",
+]
+# Core = what is needed to load a fine-tuned bundle and summarise on CPU.
 dependencies = [
-  "pydantic>=2.6",
-  "pydantic-settings>=2.2",
-  "pyyaml>=6.0",
-  "numpy>=1.26",
-  "scikit-learn>=1.4",
-  "nltk>=3.9",
-  "sumy>=0.11",
-  "tenacity>=8.2",
-  "httpx>=0.27",
-  "pymupdf>=1.24",
-  "pdfplumber>=0.11",
-  "python-docx>=1.1",
-  "beautifulsoup4>=4.12",
-  "lxml>=5.0",
-  "trafilatura>=1.12",
-  "langdetect>=1.0.9",
+    "torch>=2.2",
+    "transformers>=4.46",
+    "sentencepiece>=0.2",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
 ]
 
 [project.optional-dependencies]
-# Local transformer models (BART/PEGASUS/T5/LED/...) + embeddings. Needs a PyTorch build for your hardware.
-ml = ["torch>=2.2", "transformers>=4.46", "sentence-transformers>=3.0", "accelerate>=1.0", "sentencepiece", "protobuf"]
-# Reference-based and model-based evaluation.
-eval = ["rouge-score>=0.1.2", "sacrebleu>=2.4", "bert-score>=0.3.13", "evaluate>=0.4.2", "datasets>=3.0", "pandas>=2.0", "matplotlib>=3.8", "tabulate>=0.9"]
-api = ["fastapi>=0.115", "uvicorn[standard]>=0.30", "python-multipart>=0.0.9"]
-ui = ["gradio>=5.0"]
-tracking = ["mlflow>=2.14"]
-ocr = ["pytesseract>=0.3.10", "pillow>=10"]
-training = ["torch>=2.2", "transformers>=4.46", "datasets>=3.0", "accelerate>=1.0", "evaluate>=0.4.2", "rouge-score>=0.1.2"]
-dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.5", "mypy>=1.10", "pre-commit>=3.7", "pip-audit>=2.7", "types-PyYAML"]
-all = ["textSummarizer[ml,eval,api,ui,tracking,ocr]"]
-
-[project.scripts]
-summarizer = "textSummarizer.cli:main"
-summarizer-ui = "app.main:main"
-
-[tool.setuptools.packages.find]
-where = ["src"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["."]
-addopts = "-q --strict-markers"
-markers = [
-  "slow: needs model downloads or large inputs (deselect with -m 'not slow')",
-  "network: needs internet access",
+api = ["fastapi>=0.115", "uvicorn>=0.30"]
+demo = ["gradio>=5.0"]
+eval = ["rouge-score>=0.1.2", "numpy>=1.26", "datasets>=2.19"]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "httpx>=0.27",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "pre-commit>=3.7",
 ]
 
+[project.scripts]
+dialogue-summarizer = "dialogue_summarizer.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/anil-67140/nlp-text-summarization"
+Issues = "https://github.com/anil-67140/nlp-text-summarization/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dialogue_summarizer"]
+
+# ----------------------------------------------------------------------------- ruff
 [tool.ruff]
-line-length = 110
+line-length = 100
 target-version = "py310"
-src = ["src", "api", "app", "tests"]
-extend-exclude = ["colab_training_notebook.ipynb", "notebooks", "legacy_removed"]
+src = ["src", "tests"]
+extend-exclude = ["notebooks"]  # executed Colab notebook: kept as produced
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "S"]
-ignore = ["S101", "B008", "E501"]   # asserts in tests; FastAPI Depends(); long lines tolerated (regex tables, prompts)
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "B",        # bugbear
+    "UP",       # pyupgrade
+    "SIM",      # simplify
+    "C4",       # comprehensions
+    "PT",       # pytest style
+    "RUF",      # ruff-specific
+    "S",        # bandit (security)
+    "N",        # naming
+]
+ignore = ["S101"]  # assert is fine in tests; production code does not rely on it
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S", "E702", "B017", "B905", "E402"]
+"tests/*" = ["S105", "S106", "S311", "PT011"]
 
+# ----------------------------------------------------------------------------- mypy
 [tool.mypy]
 python_version = "3.10"
+strict = true
+warn_unreachable = true
+files = ["src/dialogue_summarizer"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["transformers.*", "rouge_score.*", "datasets.*", "gradio.*", "uvicorn.*", "tokenizers.*"]
 ignore_missing_imports = true
-warn_unused_ignores = true
+follow_imports = "skip"
+
+# ----------------------------------------------------------------------------- pytest / coverage
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --cov=dialogue_summarizer --cov-report=term-missing --cov-fail-under=85"
+markers = [
+    "integration: needs the real fine-tuned model bundle on disk (models/flan-t5-small-samsum or $DS_MODEL_PATH)",
+]
+filterwarnings = ["ignore::DeprecationWarning:torch.*"]
+
+[tool.coverage.run]
+branch = true
+source = ["dialogue_summarizer"]
+
+[tool.coverage.report]
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "if __name__ == .__main__.:"]

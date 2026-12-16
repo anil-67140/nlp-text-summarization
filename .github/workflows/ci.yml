@@ -1,38 +1,31 @@
 name: CI
 on:
-  push: {branches: [main]}
+  push: { branches: [main] }
   pull_request:
-permissions: {contents: read}
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: {python: ["3.11", "3.12", "3.13"]}
+      matrix: { python: ["3.10", "3.12"] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "${{ matrix.python }}", cache: pip}
-      - run: pip install -r requirements-dev.txt -e .
-      - name: Lint
-        run: ruff check src api app tests scripts
-      - name: Tests (offline; no model downloads)
-        run: pytest -o addopts="" --cov=src/textSummarizer --cov=api --cov=app --cov-report=term-missing --cov-fail-under=75
-  security:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - run: pip install pip-audit && pip-audit -r requirements.txt
+        with: { python-version: "${{ matrix.python }}", cache: pip }
+      - name: Install CPU torch first (avoids the multi-GB CUDA wheel)
+        run: pip install --index-url https://download.pytorch.org/whl/cpu torch
+      - run: pip install -e ".[api,eval,dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+      - run: pytest
+
   docker:
     runs-on: ubuntu-latest
-    needs: test
+    needs: check
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t text-summarizer:ci .
-      - name: Container starts and is healthy
-        run: |
-          docker run -d --name ts -p 8000:8000 text-summarizer:ci
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health && exit 0; sleep 2; done
-          docker logs ts; exit 1
+      - run: docker build -t dialogue-summarizer .

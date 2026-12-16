@@ -1,125 +1,135 @@
-# Text Summarizer – document intelligence platform
+# Dialogue Summarizer
 
-A modular, tested Python platform for summarising text, PDF, DOCX, web pages and multi-document collections.
-It offers extractive, abstractive (transformer), LLM and hybrid methods, long-document strategies, retrieval QA with
-citations, a reproducible and resumable benchmark, a Gradio UI, a FastAPI service, Docker and CI.
+Turn a chat conversation into a short summary. A **FLAN-T5-small** model is fine-tuned on
+[SAMSum](https://arxiv.org/abs/1911.12237) in a reproducible Colab notebook, then served on **CPU** through a typed
+Python package, a CLI and a REST API.
 
-> **Status, stated plainly.** Everything below is implemented and covered by an automated suite
-> (**273 tests passing, 85 % line coverage, ruff clean**) that runs **offline, without PyTorch or any API key**.
-> Not yet verified in the development sandbox: real transformer/LLM output, the Docker image build, and **any
-> benchmark scores**. No scores are published here because none were measured. See [Results](#results) and
-> [Limitations](#limitations).
+[![CI](https://github.com/anil-67140/nlp-text-summarization/actions/workflows/ci.yml/badge.svg)](https://github.com/anil-67140/nlp-text-summarization/actions/workflows/ci.yml)
+![python](https://img.shields.io/badge/python-3.10%2B-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
-## Features
-
-| Area | What is included |
-|---|---|
-| Ingestion | TXT, PDF (PyMuPDF/pdfplumber, optional OCR), DOCX (incl. tables), HTML and URLs; header/footer removal, near-duplicate detection, a per-file extraction report (failures are never silent) |
-| Extractive (10) | frequency, tfidf, textrank, lexrank, lsa, luhn, sumbasic, position, centroid, embedding. Verbatim output with exact source offsets and page numbers |
-| Abstractive | BART, DistilBART, PEGASUS, T5, FLAN-T5, LongT5, LED, mT5 via a registry (needs `[ml]`) |
-| LLM | OpenAI-compatible, Groq, Ollama; explicit consent gate, retries, rate limiting, token budgets, structured output, no hardcoded keys |
-| Hybrid (5) | extract→abstract, topic-based, and others |
-| Long documents | stuff, map-reduce, refine, hierarchical, automatic selection; checks that every chunk is summarised and that context limits are never exceeded silently |
-| Options | length, style, bullets/paragraph, audience, language, key takeaways, action items, entities/dates, section-by-section |
-| NLP | keywords, entities, sentiment, language, readability, topics, classification, similarity, questions, insights |
-| QA | retrieval over uploaded documents with cited passages |
-| Evaluation | ROUGE, BLEU, METEOR, BERTScore, factual consistency (NLI), coverage, redundancy, readability, human rating; LLM-judge is labelled and never treated as ground truth. Unavailable metrics are reported as unavailable, never invented |
-| Benchmarking | same items, options and seed for every method; per-pair checkpoints; failure rows; tables and charts; MLflow (optional) and DVC |
-| Security | SSRF-safe URL fetcher (public IPs only, redirects re-checked, size caps, robots.txt), prompt-injection guard, upload validation (magic bytes, zip-bomb guard), API-key auth with per-key job isolation, rate limiting |
-| Delivery | Gradio UI, FastAPI, CLI, resumable Colab notebook, Dockerfile, GitHub Actions |
-
-## Architecture
-
-```
-src/textSummarizer/
-  core/            types, errors, settings (SUMMARIZER_* env vars)
-  ingestion/       extractors (txt, pdf, docx, html), quality checks, dedupe
-  preprocessing/   cleaning, sentence splitting
-  chunking/        token-aware strategies
-  summarization/   extractive/ abstractive/ llm/ hybrid/ long_document/   (registry: 25 names)
-  nlp/ qa/ explainability/
-  evaluation/      metrics, LLM judge, human evaluation
-  benchmarking/    datasets, checkpoint store, runner, report, pipeline, models
-  security/        prompt injection, URL guard, file validation
-  tracking/        MLflow wrapper with no-op fallback
-  service.py cli.py
-api/               FastAPI app (factory), auth, job store
-app/               Gradio UI
-notebooks/         summarization_benchmark_colab.ipynb
-configs/           benchmark.yaml, licenses.yaml, llm_prices.yaml
-tests/             one folder per module
+```text
+Anna: Are we still on for lunch tomorrow?          ┐
+Ben:  Yes! 12:30 at the usual place?               │  →  "Anna and Ben will have lunch
+Anna: Perfect. I'll book a table.                  │      tomorrow at 12:30. Anna will
+Ben:  Great, see you then.                         ┘      book a table."   (illustrative)
 ```
 
-## Install
+## Why this project is built the way it is
 
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[api,ui,eval,dev]"       # core + service + UI + metrics
-pip install -e ".[ml]"                    # transformers / sentence-transformers (install a PyTorch build for your hardware first)
-```
+The goal was a model that **a laptop with 8 GB RAM can run**, trained without owning a GPU.
 
-Extras: `ml`, `eval`, `api`, `ui`, `tracking`, `ocr` (also needs the Tesseract binary), `training`, `dev`.
-
-## Usage
-
-```bash
-summarizer --help                          # CLI
-python -m app.main                         # Gradio UI
-uvicorn api.main:create_app --factory      # API
-make test                                  # 273 tests, offline
-```
-
-API routes: `GET /health`, `GET /v1/models`, `POST /v1/summarize/{text,url,upload}`, `POST /v1/jobs/summarize/multi`,
-`GET|DELETE /v1/jobs/{id}`, `POST /v1/evaluate`. Set `SUMMARIZER_API_KEYS` to require an `X-API-Key` header; set it
-before exposing the service to anyone.
-
-### External LLMs and privacy
-LLM methods are off by default. Text is sent to a third-party provider only after explicit consent
-(`SUMMARIZER_*` settings / UI checkbox). Keys come from environment variables only; copy `.env.example`.
-Local Ollama keeps text on your machine.
-
-## Benchmark and Google Colab
-
-Open `notebooks/summarization_benchmark_colab.ipynb` in Colab, pick a T4 GPU, *Run all*. Every stage is checkpointed to
-Google Drive with SHA-256 verification; after a disconnect run all again and only unfinished work is recomputed.
-Locally: `make bench`. The notebook was executed headless end-to-end in the dev sandbox on a small local JSONL with
-CPU-only methods (including a verified resume path); GPU and transformer paths have not been run there.
-
-## Results
-
-**Pending.** No benchmark scores are included because none were measured in the development environment. Run the
-notebook; it writes `results.md`, charts and `experiment_manifest.json` per dataset. Expect that no single method wins
-everywhere, and treat automatic metrics as a proxy for, not a replacement of, human judgement.
-
-## Dataset licences (see `configs/licenses.yaml`)
-
-| Dataset | Licence | Note |
+| Stage | Where | Why |
 |---|---|---|
-| CNN/DailyMail | apache-2.0 | underlying articles are third-party text |
-| SAMSum | CC BY-NC-ND 4.0 | **non-commercial, no derivatives**: research only, do not redistribute processed copies |
-| Multi-News | custom, non-commercial research | |
-| BillSum | cc0-1.0 (as recorded) | |
-| XSum, XL-Sum | not declared / non-commercial | treat as research only |
+| Fine-tune + evaluate | Free Colab T4 ([notebook](notebooks/01_finetune_flan_t5_colab.ipynb)) | No local GPU needed; 2 minutes for the pipeline check |
+| Serve, evaluate, test | Laptop CPU (this package) | The model is 77M parameters / 310 MB |
 
-Entries marked unverified in the file have not been confirmed; check upstream terms before commercial use. Model
-licences also vary: check each model card.
+## Results (read this before quoting numbers)
 
-## Security
+Measured on 200 SAMSum test dialogues, ROUGE F1 x100 with 95% bootstrap confidence intervals.
+This is a **quick run** (2,000 training examples, 2 epochs, 2.1 min on a T4). Details: [docs/results.md](docs/results.md).
 
-See [SECURITY.md](SECURITY.md). Layered defences reduce, but cannot eliminate, prompt-injection risk; model output is
-treated as text only.
+| System | ROUGE-1 | ROUGE-2 | ROUGE-L |
+|---|---|---|---|
+| Lead-3 baseline | 30.0 | 8.0 | 23.4 |
+| Zero-shot FLAN-T5-small | 46.1 | 21.7 | 38.0 |
+| Fine-tuned FLAN-T5-small | 45.0 | 21.4 | 37.2 |
+
+- Both FLAN-T5 variants clearly beat the rule-based baseline.
+- **Fine-tuning gave no measurable gain over zero-shot** in this run (intervals overlap). FLAN's instruction-tuning data
+  already includes SAMSum, and 2,000 examples x 2 epochs is small.
+- The full-data run (`quick_run=False`) is the next experiment; this table will be updated with its numbers.
+- CPU latency, 1 thread: median 1.6 s per summary. T4 GPU: 0.4 s.
+
+## Quick start
+
+```bash
+git clone https://github.com/anil-67140/nlp-text-summarization && cd nlp-text-summarization
+python -m venv .venv && source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -e ".[api,eval]"                                  # add ,dev for tests and linters
+```
+
+Put your trained model in `models/flan-t5-small-samsum/` (see [models/README.md](models/README.md)), then:
+
+```bash
+echo "Anna: lunch tomorrow?
+Ben: yes, 12:30" | dialogue-summarizer summarize
+
+dialogue-summarizer serve                                     # http://127.0.0.1:8000/docs
+curl -s localhost:8000/v1/summarize -H 'content-type: application/json' \
+     -d '{"dialogue": "Anna: lunch tomorrow?\nBen: yes, 12:30"}'
+
+dialogue-summarizer evaluate predictions_test.csv --model models/flan-t5-small-samsum
+```
+
+Python:
+
+```python
+from dialogue_summarizer import Settings, Summarizer
+
+s = Summarizer.from_settings(Settings(model_path="models/flan-t5-small-samsum"))
+print(s.summarize_one("Anna: lunch tomorrow?\nBen: yes, 12:30").summary)
+```
+
+### API
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | Process is alive (reports whether the model is loaded) |
+| `GET /ready` | 200 only when the model is loaded, otherwise 503 with the reason |
+| `POST /v1/summarize` | One dialogue |
+| `POST /v1/summarize/batch` | Up to `DS_MAX_BATCH_ITEMS` dialogues |
+
+Errors: `401` bad API key, `413` input too long, `422` invalid body, `503` model not loaded.
+Every response carries an `X-Request-ID`. Set `DS_API_KEY` to require an `X-API-Key` header on `/v1` endpoints.
+
+### Configuration
+
+Environment variables with prefix `DS_` (see [`config.py`](src/dialogue_summarizer/config.py)): `DS_MODEL_PATH`,
+`DS_DEVICE` (`auto`/`cpu`/`cuda`), `DS_NUM_BEAMS`, `DS_MAX_NEW_TOKENS`, `DS_MAX_INPUT_CHARS`, `DS_API_KEY`, ...
+
+### Docker
+
+```bash
+docker compose up --build        # mounts ./models/flan-t5-small-samsum read-only
+```
+
+## Engineering practices
+
+- **Reproducible training:** fixed seeds, config + library versions + data fingerprint saved with every run, resumable.
+- **Honest evaluation:** two baselines, bootstrap confidence intervals, error analysis by input length, test set used once.
+- **Data hygiene:** schema checks, de-duplication and a train/test leakage check (93 leaked rows found and removed).
+- **Right-sized model:** fp32 (T5 breaks in fp16), CPU-servable, model mounted into the container instead of baked in.
+- **Quality gates:** 30 tests (95% coverage, enforced at 85%), `ruff` lint and format, `mypy --strict`, CI matrix on Python 3.10 and 3.12.
+- **Production basics:** typed settings, health vs readiness probes, request IDs, input limits, constant-time API-key check, non-root container.
+- **Documentation:** [architecture and decisions](docs/architecture.md), [model card](docs/model_card.md), [results](docs/results.md).
+
+```bash
+make install && make check       # lint + types + tests
+```
+
+Tests use a tiny randomly initialised T5 built on the fly, so they need no downloads and run in a few seconds.
+
+## Repository layout
+
+```text
+src/dialogue_summarizer/   config, text, model, evaluation, api, cli
+tests/                     unit + API tests (offline)
+notebooks/                 01_finetune_flan_t5_colab.ipynb (executed, outputs included)
+docs/                      architecture, model card, results
+models/                    put the trained bundle here (not committed)
+```
 
 ## Limitations
 
-- Docker image not built here (no daemon in the sandbox); CI builds it.
-- Transformer and LLM methods were tested with fakes and stubs, not real weights or providers.
-- OCR needs Tesseract and was not exercised on real scans.
-- BERTScore, NLI and embedding metrics need `[ml]` and downloads; otherwise they are marked unavailable.
-- Sentence splitting and readability are heuristics tuned for English.
-- Fine-tuning on SAMSum is the original recipe (`scripts/train.py`); its quality has not been re-measured.
+ROUGE is not factual accuracy: summaries can hallucinate names or details. Quality drops on long multi-speaker chats.
+English only. Not validated for production use. **SAMSum is CC BY-NC-ND 4.0 (non-commercial)**, so this project is for
+research and learning. See the [model card](docs/model_card.md).
 
-## Future work
-Human-evaluation campaigns, multilingual benchmarks (mT5/XL-Sum), query-focused summarisation, GPU serving.
+## Roadmap
 
-## Licence
-MIT (code). Datasets and models keep their own licences.
+Full-data training run and multi-seed results, BERTScore/NLI factuality metrics, LoRA on a larger FLAN-T5, int8 CPU
+quantisation, Hugging Face Hub release of the weights, a small demo UI.
+
+## License
+
+MIT for the code (see [LICENSE](LICENSE)). The dataset and base model have their own licences.
