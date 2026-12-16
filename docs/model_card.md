@@ -15,8 +15,9 @@ Cleaning: whitespace normalisation, empty/duplicate removal, removal of 93 train
 validation/test.
 
 ## Performance
-See [results.md](results.md). Current numbers are from a quick run; fine-tuning showed no measurable gain over the
-zero-shot base model there.
+See [results.md](results.md). On the full SAMSum test set (819 dialogues) the fine-tuned model reaches ROUGE-L 40.4
+vs 37.7 for the un-tuned base model and 24.2 for the Lead-3 baseline (95% CIs do not overlap for fine-tuned vs
+base). Single seed.
 
 ## Limitations and risks
 - ROUGE measures word overlap, not truth. Summaries can contain wrong names, wrong attribution, or invented details.

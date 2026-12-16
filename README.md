@@ -18,27 +18,27 @@ Ben:  Great, see you then.                         ┘      book a table."   (il
 
 The goal was a model that **a laptop with 8 GB RAM can run**, trained without owning a GPU.
 
-| Stage | Where | Why |
-|---|---|---|
-| Fine-tune + evaluate | Free Colab T4 ([notebook](notebooks/01_finetune_flan_t5_colab.ipynb)) | No local GPU needed; 2 minutes for the pipeline check |
-| Serve, evaluate, test | Laptop CPU (this package) | The model is 77M parameters / 310 MB |
+| Stage                 | Where                                                                               | Why                                              |
+| --------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Fine-tune + evaluate  | Free Colab T4 ([notebook](notebooks/01_dialogue_summarization_flan_t5_colab.ipynb)) | No local GPU needed; 20 minutes for the full run |
+| Serve, evaluate, test | Laptop CPU (this package)                                                           | The model is 77M parameters / 310 MB             |
 
-## Results (read this before quoting numbers)
+## Results
 
-Measured on 200 SAMSum test dialogues, ROUGE F1 x100 with 95% bootstrap confidence intervals.
-This is a **quick run** (2,000 training examples, 2 epochs, 2.1 min on a T4). Details: [docs/results.md](docs/results.md).
+Full run: all 14,637 training dialogues, up to 4 epochs, 19.6 min on a free T4. Scored once on the **full SAMSum test set
+(819 dialogues)**; ROUGE F1 x100 with 95% bootstrap confidence intervals. Details: [docs/results.md](docs/results.md).
 
-| System | ROUGE-1 | ROUGE-2 | ROUGE-L |
-|---|---|---|---|
-| Lead-3 baseline | 30.0 | 8.0 | 23.4 |
-| Zero-shot FLAN-T5-small | 46.1 | 21.7 | 38.0 |
-| Fine-tuned FLAN-T5-small | 45.0 | 21.4 | 37.2 |
+| System                       | ROUGE-1  | ROUGE-2  | ROUGE-L               |
+| ---------------------------- | -------- | -------- | --------------------- |
+| Lead-3 baseline              | 31.3     | 8.7      | 24.2                  |
+| Zero-shot FLAN-T5-small      | 46.2     | 21.1     | 37.7 [36.5, 38.8]     |
+| **Fine-tuned FLAN-T5-small** | **49.1** | **24.1** | **40.4** [39.2, 41.6] |
 
-- Both FLAN-T5 variants clearly beat the rule-based baseline.
-- **Fine-tuning gave no measurable gain over zero-shot** in this run (intervals overlap). FLAN's instruction-tuning data
-  already includes SAMSum, and 2,000 examples x 2 epochs is small.
-- The full-data run (`quick_run=False`) is the next experiment; this table will be updated with its numbers.
-- CPU latency, 1 thread: median 1.6 s per summary. T4 GPU: 0.4 s.
+- Fine-tuning adds **+2.7 ROUGE-L** over the un-tuned model and the confidence intervals do not overlap.
+- Quality falls with dialogue length (ROUGE-L 49.5 for the shortest quarter, 32.3 for the longest).
+- Known failure modes (wrong focus, reversed meaning, echoing crude chat wording) are documented with examples in
+  [docs/results.md](docs/results.md). ROUGE does not measure factual correctness.
+- Single seed, one dataset. Inference on a laptop CPU, 1 thread: median 1.1 s per summary (T4 GPU: 0.4 s).
 
 ## Quick start
 
@@ -72,12 +72,12 @@ print(s.summarize_one("Anna: lunch tomorrow?\nBen: yes, 12:30").summary)
 
 ### API
 
-| Endpoint | Purpose |
-|---|---|
-| `GET /health` | Process is alive (reports whether the model is loaded) |
-| `GET /ready` | 200 only when the model is loaded, otherwise 503 with the reason |
-| `POST /v1/summarize` | One dialogue |
-| `POST /v1/summarize/batch` | Up to `DS_MAX_BATCH_ITEMS` dialogues |
+| Endpoint                   | Purpose                                                          |
+| -------------------------- | ---------------------------------------------------------------- |
+| `GET /health`              | Process is alive (reports whether the model is loaded)           |
+| `GET /ready`               | 200 only when the model is loaded, otherwise 503 with the reason |
+| `POST /v1/summarize`       | One dialogue                                                     |
+| `POST /v1/summarize/batch` | Up to `DS_MAX_BATCH_ITEMS` dialogues                             |
 
 Errors: `401` bad API key, `413` input too long, `422` invalid body, `503` model not loaded.
 Every response carries an `X-Request-ID`. Set `DS_API_KEY` to require an `X-API-Key` header on `/v1` endpoints.
@@ -114,7 +114,7 @@ Tests use a tiny randomly initialised T5 built on the fly, so they need no downl
 ```text
 src/dialogue_summarizer/   config, text, model, evaluation, api, cli
 tests/                     unit + API tests (offline)
-notebooks/                 01_finetune_flan_t5_colab.ipynb (executed, outputs included)
+notebooks/                 01_dialogue_summarization_flan_t5_colab.ipynb (executed, full run)
 docs/                      architecture, model card, results
 models/                    put the trained bundle here (not committed)
 ```
@@ -127,7 +127,7 @@ research and learning. See the [model card](docs/model_card.md).
 
 ## Roadmap
 
-Full-data training run and multi-seed results, BERTScore/NLI factuality metrics, LoRA on a larger FLAN-T5, int8 CPU
+Multi-seed results, BERTScore/NLI factuality metrics, LoRA on a larger FLAN-T5, int8 CPU
 quantisation, Hugging Face Hub release of the weights, a small demo UI.
 
 ## License

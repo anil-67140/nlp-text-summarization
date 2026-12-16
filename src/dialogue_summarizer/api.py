@@ -14,6 +14,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 from dialogue_summarizer import __version__
@@ -114,6 +115,10 @@ def create_app(
         return model
 
     model_dep = Annotated[Summarizer, Depends(get_model)]
+
+    @app.get("/", include_in_schema=False)
+    async def root() -> RedirectResponse:
+        return RedirectResponse(url="/docs")
 
     @app.get("/health", response_model=HealthOut, tags=["ops"])
     async def health(request: Request) -> HealthOut:

@@ -35,6 +35,27 @@ def _resolve_device(name: str) -> torch.device:
     return torch.device(name)
 
 
+def _untied_head_kwargs(path: Path) -> dict[str, bool]:
+    """Silence the 'tied weights' warning for bundles that store a separate ``lm_head``.
+
+    Fine-tuned T5 checkpoints can contain both ``shared.weight`` and ``lm_head.weight`` with
+    different values while the saved config still says "tied". Transformers then keeps them
+    separate anyway but warns on every start. When the checkpoint really holds a separate head
+    we say so explicitly; otherwise we change nothing (an absent head must stay tied).
+    """
+    weights = path / "model.safetensors"
+    if not weights.is_file():
+        return {}
+    try:
+        from safetensors import safe_open
+
+        with safe_open(str(weights), framework="pt") as f:
+            has_head = "lm_head.weight" in f.keys()  # noqa: SIM118 - safetensors API, not a dict
+    except Exception:  # never fail loading over a cosmetic optimisation
+        return {}
+    return {"tie_word_embeddings": False} if has_head else {}
+
+
 class Summarizer:
     """Thread-unsafe by design: create one per worker process (the API does exactly that)."""
 
@@ -61,16 +82,21 @@ class Summarizer:
         if settings.torch_threads:
             torch.set_num_threads(settings.torch_threads)
         device = _resolve_device(settings.device)
-        started = time.perf_counter()
+        t0 = time.perf_counter()
         tokenizer = AutoTokenizer.from_pretrained(str(path))
+        t1 = time.perf_counter()
         model = AutoModelForSeq2SeqLM.from_pretrained(
-            str(path), dtype=torch.float32
-        )  # fp32: T5 is unstable in fp16
+            str(path),
+            dtype=torch.float32,  # fp32: T5 is unstable in fp16
+            **_untied_head_kwargs(path),
+        )
+        t2 = time.perf_counter()
         logger.info(
-            "model loaded path=%s device=%s seconds=%.1f",
+            "model loaded path=%s device=%s tokenizer=%.1fs weights=%.1fs",
             path,
             device,
-            time.perf_counter() - started,
+            t1 - t0,
+            t2 - t1,
         )
         return cls(model, tokenizer, settings, device)
 

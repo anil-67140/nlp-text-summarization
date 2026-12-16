@@ -12,7 +12,7 @@ models/flan-t5-small-samsum/
 └── (other tokenizer files)
 ```
 
-The notebook (`notebooks/01_finetune_flan_t5_colab.ipynb`) downloads `summarizer_bundle.zip`. Unzip it and copy its
+The notebook (`notebooks/01_dialogue_summarization_flan_t5_colab.ipynb`) downloads `summarizer_bundle.zip`. Unzip it and copy its
 `model/` folder to `models/flan-t5-small-samsum/`:
 
 ```bash

@@ -74,3 +74,9 @@ def test_missing_model_degrades_gracefully(tmp_path):
         assert r.status_code == 503
         assert "DS_MODEL_PATH" in r.json()["detail"]
         assert c.post("/v1/summarize", json={"dialogue": "hi"}).status_code == 503
+
+
+def test_root_redirects_to_docs(client):
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code == 307
+    assert r.headers["location"] == "/docs"

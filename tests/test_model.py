@@ -48,3 +48,21 @@ def test_input_length_limit(tiny_summarizer):
             tiny_summarizer.summarize_one("x" * 101)
     finally:
         tiny_summarizer.settings = s.model_copy(update={"max_input_chars": 20_000})
+
+
+def test_untied_head_detection(tmp_path):
+    import torch
+    from safetensors.torch import save_file
+
+    from dialogue_summarizer.model import _untied_head_kwargs
+
+    assert _untied_head_kwargs(tmp_path) == {}  # no weights file
+    save_file({"shared.weight": torch.zeros(2, 2)}, str(tmp_path / "model.safetensors"))
+    assert _untied_head_kwargs(tmp_path) == {}  # tied checkpoint: leave untouched
+    save_file(
+        {"shared.weight": torch.zeros(2, 2), "lm_head.weight": torch.ones(2, 2)},
+        str(tmp_path / "model.safetensors"),
+    )
+    assert _untied_head_kwargs(tmp_path) == {"tie_word_embeddings": False}
+    (tmp_path / "model.safetensors").write_bytes(b"corrupt")
+    assert _untied_head_kwargs(tmp_path) == {}  # unreadable: fall back silently
